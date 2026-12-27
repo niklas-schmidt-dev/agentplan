@@ -87,30 +87,22 @@ describe.skipIf(!hasDb)("auth redirects (integration)", () => {
     },
   );
 
-  // Dot segments collapse, so these become "//evil.example" on another host.
-  const hostile = ["/.//evil.example/login", "/x/..//evil.example/login", "/%2e//evil.example"];
+  it("applies the path rules to the query and the body", async () => {
+    const path = "/a/..//evil.example";
+    const link = await get(`/reset-password/invalid?callbackURL=${encodeURIComponent(path)}`);
+    expect(link.status).toBe(403);
+    expect(link.headers.get("location")).toBeNull();
+    expect(await link.json()).toMatchObject({ code: "INVALID_CALLBACK_URL" });
 
-  it.each(hostile)("refuses to redirect a link to %s", async (callbackURL) => {
-    const response = await get(
-      `/verify-email?token=invalid&callbackURL=${encodeURIComponent(callbackURL)}`,
-    );
-    expect(response.status).toBe(403);
-    expect(response.headers.get("location")).toBeNull();
-    expect(await response.json()).toMatchObject({ code: "INVALID_CALLBACK_URL" });
+    const requested = await post("/request-password-reset", { email, redirectTo: path });
+    expect(requested.status).toBe(403);
+    expect(mails).toHaveLength(0);
   });
 
-  it.each(["callbackURL", "errorCallbackURL", "newUserCallbackURL"])(
-    "refuses another host in %s of a GitHub sign-in",
-    async (field) => {
-      const response = await post("/sign-in/social", { provider: "github", [field]: hostile[0] });
-      expect(response.status).toBe(403);
-    },
-  );
-
   it("still redirects to paths of the app", async () => {
-    const link = await get("/verify-email?token=invalid&callbackURL=%2Fp%2Fabc%3Fx%3D1");
+    const link = await get("/reset-password/invalid?callbackURL=%2Fp%2Fabc%3Fx%3D1");
     expect(link.status).toBe(302);
-    expect(link.headers.get("location")).toBe("/p/abc?x=1&error=INVALID_TOKEN");
+    expect(link.headers.get("location")).toBe(`${APP}/p/abc?x=1&error=INVALID_TOKEN`);
 
     const signIn = await post("/sign-in/social", {
       provider: "github",

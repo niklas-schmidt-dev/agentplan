@@ -3,9 +3,8 @@ import { safeReturnPath } from "@/lib/urls";
 const REDIRECT_FIELDS = ["callbackURL", "errorCallbackURL", "newUserCallbackURL", "redirectTo"];
 
 /**
- * Better Auth accepts relative redirects such as "/.//host", whose dot segments
- * collapse into the protocol-relative "//host" once it appends a parameter. It
- * already limits absolute URLs to trusted origins, so only paths are checked.
+ * Applies the rules of `?next=` on the login page to every redirect path that an
+ * auth endpoint receives. Absolute URLs are checked against the trusted origins.
  */
 export function hasUnsafeRedirect(input: unknown): boolean {
   if (typeof input !== "object" || input === null) return false;
