@@ -53,7 +53,10 @@ The core security invariants are:
    the first row to be marked admin and serializes the bootstrap race.
 8. **Email/password identities prove mailbox control.** New accounts receive no
    application session until verification. Signup and recovery responses are
-   non-enumerating and use shared Postgres-backed account/route limits.
+   non-enumerating and use shared Postgres-backed account/route limits. Reset
+   links always lead to the app's own reset page, never to a requested path,
+   because uploaded HTML shares the origin and can read its own address. Auth
+   redirects accept only paths and trusted origins.
 9. **Destructive lifecycle operations are serialized.** Uploads and account
    deletion share a per-user storage lock. Deletion cleanup is durable and strips
    identifiers/object keys after completion; ordinary audit history has finite

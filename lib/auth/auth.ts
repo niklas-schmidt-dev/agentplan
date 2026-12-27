@@ -1,6 +1,6 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { APIError } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { getDb } from "@/db/client";
 import * as schema from "@/db/schema";
@@ -14,6 +14,7 @@ import {
 } from "./blocked-identities";
 import { isEmailDeliveryConfigured, sendAuthEmail } from "./email";
 import { authRateLimitStorage } from "./rate-limit";
+import { hasUnsafeRedirect, passwordResetLink } from "./redirects";
 import { BootstrapAuthorizationError, evaluateSignup, SignupsDisabledError } from "./signup-policy";
 
 /** GitHub OAuth is an optional addition to the baseline email/password login. */
@@ -53,7 +54,7 @@ function createAuth() {
                 kind: "reset_password",
                 to: user.email,
                 name: user.name,
-                url,
+                url: passwordResetLink(url),
               });
             },
           }
@@ -108,6 +109,16 @@ function createAuth() {
         // databaseHooks below (and admin actions) can ever set it.
         role: { type: "string", required: false, defaultValue: "user", input: false },
       },
+    },
+    hooks: {
+      before: createAuthMiddleware(async (ctx) => {
+        if (hasUnsafeRedirect(ctx.query) || hasUnsafeRedirect(ctx.body)) {
+          throw new APIError("FORBIDDEN", {
+            message: "Invalid callbackURL",
+            code: "INVALID_CALLBACK_URL",
+          });
+        }
+      }),
     },
     databaseHooks: {
       user: {
